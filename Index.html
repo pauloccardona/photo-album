@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Photo Album</title>
+<meta name="description" content="Responsive Photo Album with lightbox, captions and keyboard controls.">
+
+<style>
+  :root{
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --text: #0f1724;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --radius: 12px;
+    --gap: 14px;
+  }
+  [data-theme="dark"]{
+    --bg: #071024;
+    --card: #071428;
+    --text: #e6eef8;
+    --muted: #9aa7bf;
+    --accent: #60a5fa;
+  }
+
+  html,body{
+    height:100%;
+    margin:0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,var(--bg), #e9eef9 120%);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .container{
+    max-width:1200px;
+    margin:28px auto;
+    padding:20px;
+  }
+
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    margin-bottom:18px;
+  }
+  .brand{
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .logo{
+    width:46px;height:46px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent), #7dd3fc);
+    display:flex;align-items:center;justify-content:center;color:white;font-weight:700;
+    box-shadow:0 6px 18px rgba(2,6,23,0.08);
+  }
+  h1{font-size:1.15rem;margin:0}
+  p.lead{margin:0;color:var(--muted);font-size:0.95rem}
+
+  .controls{
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+
+  .btn{
+    background:var(--card);
+    border:1px solid rgba(15,23,36,0.06);
+    padding:8px 12px;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+    color:var(--text);
+    display:inline-flex;
+    gap:8px;
+    align-items:center;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{
+    background:linear-gradient(90deg,var(--accent), #7dd3fc);
+    color:white;border:none;
+    box-shadow:0 8px 30px rgba(37,99,235,0.12);
+  }
+
+  /* Gallery grid: CSS columns create masonry-like flow */
+  .gallery{
+    column-count:3;
+    column-gap:var(--gap);
+    width:100%;
+  }
+  @media (max-width:1000px){ .gallery{column-count:2} }
+  @media (max-width:600px){ .gallery{column-count:1} }
+
+  .photo{
+    break-inside: avoid;
+    margin-bottom:var(--gap);
+    position:relative;
+  }
+
+  .photo button.thumb{
+    display:block;
+    width:100%;
+    border:0;
+    padding:0;
+    cursor:pointer;
+    background:transparent;
+    border-radius:var(--radius);
+    overflow:hidden;
+    box-shadow: 0 6px 20px rgba(2,6,23,0.06);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .photo button.thumb:focus{outline:3px solid rgba(37,99,235,0.18)}
+  .photo button.thumb:hover{ transform: translateY(-4px); box-shadow:0 18px 45px rgba(2,6,23,0.08); }
+
+  .thumb img{
+    display:block;
+    width:100%;
+    height:auto;
+    vertical-align:middle;
+    transition: transform .4s cubic-bezier(.2,.8,.2,1);
+  }
+  .thumb .meta{
+    padding:10px 12px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7));
+    font-size:0.92rem;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  [data-theme="dark"] .thumb .meta{
+    background: linear-gradient(180deg, rgba(7,20,40,0.6), rgba(7,20,40,0.4));
+    color:var(--muted);
+  }
+
+  .caption{font-weight:600}
+  .sub{font-size:0.85rem;color:var(--muted)}
+
+  /* Lightbox overlay */
+  .lightbox{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:linear-gradient(180deg, rgba(2,6,23,0.7), rgba(2,6,23,0.85));
+    z-index:1200;
+    padding:24px;
+  }
+  .lightbox.open{ display:flex; }
+  .lb-content{
+    max-width:1100px; width:100%; max-height:92vh;border-radius:14px;overflow:hidden;
+    background:var(--card); display:flex; flex-direction:column;
+    box-shadow:0 40px 80px rgba(2,6,23,0.6);
+  }
+  .lb-media{
+    position:relative;flex:1;
+    display:flex;align-items:center;justify-content:center;
+    min-height:320px;background:linear-gradient(180deg,#0000,rgba(15,23,36,0.02));
+  }
+  .lb-media img{
+    max-width:100%; max-height:86vh; object-fit:contain;
+    display:block; margin:auto;
+  }
+  .lb-toolbar{
+    display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-top:1px solid rgba(15,23,36,0.04);
+    gap:8px;
+  }
+  .lb-info{display:flex;flex-direction:column;gap:4px;}
+  .lb-info .title{font-weight:700}
+  .lb-controls{display:flex;gap:8px;align-items:center}
+
+  /* small nav arrows */
+  .nav-arrow{
+    position:absolute;top:50%;transform:translateY(-50%);
+    width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,0.35);color:white;border:0;cursor:pointer;backdrop-filter: blur(4px);
+  }
+  .nav-arrow:active{transform: translateY(-50%) scale(.98)}
+  .nav-left{left:14px}
+  .nav-right{right:14px}
+
+  /* tiny responsive tweaks */
+  @media (max-width:520px){
+    .logo{width:40px;height:40px}
+    .nav-arrow{width:44px;height:44px}
+  }
+
+  /* subtle focus styles for keyboard users */
+  :focus{ outline: 3px solid rgba(37,99,235,0.14); outline-offset:3px; }
+
+  /* credits */
+  footer{ color:var(--muted); font-size:0.9rem; margin-top:18px; text-align:center }
+</style>
+</head>
+<body>
+  <div class="container" id="app">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">PA</div>
+        <div>
+          <h1>Photo Album</h1>
+          <p class="lead">A responsive album — click any photo to view.</p>
+        </div>
+      </div>
+
+      <div class="controls" role="toolbar" aria-label="Album controls">
+        <button id="toggleTheme" class="btn" aria-pressed="false" title="Toggle dark mode">🌙 Theme</button>
+        <button id="shuffleBtn" class="btn" title="Shuffle photos">🔀 Shuffle</button>
+        <a class="btn primary" href="#" id="downloadAll" download title="Download displayed image">⬇️ Download</a>
+      </div>
+    </header>
+
+    <!-- Gallery -->
+    <main>
+      <section id="gallery" class="gallery" aria-label="Photo gallery">
+        <!-- Photo items inserted by JavaScript -->
+      </section>
+    </main>
+
+    <footer>
+      Built with ❤️ · Keyboard: ← → for next/prev, Esc to close.
+    </footer>
+  </div>
+
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Image viewer">
+    <div class="lb-content" role="document">
+      <div class="lb-media">
+        <button class="nav-arrow nav-left" id="prevBtn" aria-label="Previous image">◀</button>
+        <img id="lbImg" src="" alt="" />
+        <button class="nav-arrow nav-right" id="nextBtn" aria-label="Next image">▶</button>
+      </div>
+      <div class="lb-toolbar">
+        <div class="lb-info">
+          <div class="title" id="lbTitle">Title</div>
+          <div class="sub" id="lbSub">Caption or description</div>
+        </div>
+        <div class="lb-controls">
+          <button class="btn" id="zoomBtn" title="Zoom to natural size">🔍 Zoom</button>
+          <a id="downloadBtn" class="btn" download>⬇️ Download</a>
+          <button class="btn" id="closeBtn" aria-label="Close viewer">✖ Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/*
+  Photo album script
+  - Sample images: uses picsum.photos for demo
+  - Replace `images` array with your own images (and optional captions)
+*/
+
+const images = [
+  {src:"https://picsum.photos/id/1015/1600/1000", thumb:"https://picsum.photos/id/1015/800/500", title:"Morning Peaks", sub:"Mist over the hills"},
+  {src:"https://picsum.photos/id/1016/1600/1000", thumb:"https://picsum.photos/id/1016/800/1200", title:"Coastal Walk", sub:"Pebbles & foam"},
+  {src:"https://picsum.photos/id/1025/1200/800", thumb:"https://picsum.photos/id/1025/600/400", title:"Curious Pup", sub:"Portrait study"},
+  {src:"https://picsum.photos/id/1035/1600/1067", thumb:"https://picsum.photos/id/1035/800/533", title:"Lakeside", sub:"Still water reflections"},
+  {src:"https://picsum.photos/id/1043/1400/933", thumb:"https://picsum.photos/id/1043/700/467", title:"Desert Lines", sub:"Sandy curves"},
+  {src:"https://picsum.photos/id/1050/1600/1000", thumb:"https://picsum.photos/id/1050/800/500", title:"City Lights", sub:"Night skyline"},
+  {src:"https://picsum.photos/id/106/1200/800", thumb:"https://picsum.photos/id/106/600/400", title:"Vintage Car", sub:"Chrome & sunlight"},
+  {src:"https://picsum.photos/id/1074/1600/1000", thumb:"https://picsum.photos/id/1074/800/500", title:"Forest Trail", sub:"Green tunnel"},
+  {src:"https://picsum.photos/id/1084/1200/800", thumb:"https://picsum.photos/id/1084/600/400", title:"Snow Fields", sub:"Cold hush"},
+  {src:"https://picsum.photos/id/1080/1600/1000", thumb:"https://picsum.photos/id/1080/800/500", title:"Sunset Glow", sub:"Warm horizon"}
+];
+
+// References
+const gallery = document.getElementById('gallery');
+const lightbox = document.getElementById('lightbox');
+const lbImg = document.getElementById('lbImg');
+const lbTitle = document.getElementById('lbTitle');
+const lbSub = document.getElementById('lbSub');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const closeBtn = document.getElementById('closeBtn');
+const zoomBtn = document.getElementById('zoomBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const toggleTheme = document.getElementById('toggleTheme');
+const shuffleBtn = document.getElementById('shuffleBtn');
+const downloadAll = document.getElementById('downloadAll');
+
+let currentIndex = 0;
+let isZoomed = false;
+let theme = localStorage.getItem('album-theme') || 'light';
+
+// Apply theme
+document.documentElement.setAttribute('data-theme', theme);
+toggleTheme.setAttribute('aria-pressed', theme === 'dark');
+toggleTheme.textContent = theme === 'dark' ? '☀️ Theme' : '🌙 Theme';
+
+// Utility: create an element safely
+function create(tag, attrs={}, children=[]){
+  const el = document.createElement(tag);
+  Object.entries(attrs).forEach(([k,v])=>{
+    if(k === 'class') el.className = v;
+    else if(k.startsWith('data-')) el.setAttribute(k, v);
+    else if(k === 'html') el.innerHTML = v;
+    else el[k] = v;
+  });
+  children.forEach(ch=>el.appendChild(ch));
+  return el;
+}
+
+// Build gallery
+function buildGallery(){
+  gallery.innerHTML = '';
+  images.forEach((img, i) => {
+    const btn = create('button', {class:'thumb', 'aria-label': `${img.title}. Open viewer`, type:'button'});
+    const imageEl = create('img', {src: img.thumb, alt: img.title, loading:'lazy'});
+    const meta = create('div', {class:'meta'});
+    const cap = create('div', {class:'caption', html:img.title});
+    const sub = create('div', {class:'sub', html:img.sub || ''});
+    meta.appendChild(cap); meta.appendChild(sub);
+    btn.appendChild(imageEl);
+    btn.appendChild(meta);
+    const wrapper = create('div', {class:'photo'});
+    wrapper.appendChild(btn);
+    gallery.appendChild(wrapper);
+
+    // click -> open lightbox
+    btn.addEventListener('click', ()=> openViewer(i));
+  });
+}
+buildGallery();
+
+// Viewer open
+function openViewer(index){
+  currentIndex = index;
+  showImage(currentIndex);
+  lightbox.classList.add('open');
+  lightbox.setAttribute('aria-hidden', 'false');
+  // focus for keyboard
+  closeBtn.focus();
+  document.body.style.overflow = 'hidden';
+}
+
+// Show image in lightbox
+function showImage(index){
+  const img = images[index];
+  if(!img) return;
+  lbImg.src = img.src;
+  lbImg.alt = img.title || 'Photo';
+  lbTitle.textContent = img.title || '';
+  lbSub.textContent = img.sub || '';
+  downloadBtn.href = img.src;
+  downloadBtn.setAttribute('download', (img.title || `photo-${index}`) + '.jpg');
+  downloadAll.href = img.src;
+  downloadAll.setAttribute('download', (img.title || `photo-${index}`) + '.jpg');
+}
+
+// Close viewer
+function closeViewer(){
+  lightbox.classList.remove('open');
+  lightbox.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  isZoomed = false;
+  lbImg.style.maxWidth = ''; lbImg.style.maxHeight = '';
+}
+
+// Navigation
+function prevImage(){
+  currentIndex = (currentIndex - 1 + images.length) % images.length;
+  showImage(currentIndex);
+}
+function nextImage(){
+  currentIndex = (currentIndex + 1) % images.length;
+  showImage(currentIndex);
+}
+
+// Events
+prevBtn.addEventListener('click', prevImage);
+nextBtn.addEventListener('click', nextImage);
+closeBtn.addEventListener('click', closeViewer);
+
+lightbox.addEventListener('click', (e)=>{
+  if(e.target === lightbox) closeViewer();
+});
+
+// Keyboard
+window.addEventListener('keydown', (e)=>{
+  if(!lightbox.classList.contains('open')) return;
+  if(e.key === 'ArrowLeft') prevImage();
+  if(e.key === 'ArrowRight') nextImage();
+  if(e.key === 'Escape') closeViewer();
+});
+
+// Zoom
+zoomBtn.addEventListener('click', ()=>{
+  isZoomed = !isZoomed;
+  if(isZoomed){
+    lbImg.style.maxWidth = 'none';
+    lbImg.style.maxHeight = 'none';
+    lbImg.style.cursor = 'grab';
+    zoomBtn.textContent = '🔎 Normal';
+  } else {
+    lbImg.style.maxWidth = '';
+    lbImg.style.maxHeight = '';
+    lbImg.style.cursor = '';
+    zoomBtn.textContent = '🔍 Zoom';
+  }
+});
+
+// Simple drag to pan when zoomed
+let dragging=false, startX=0, startY=0, ox=0, oy=0;
+lbImg.addEventListener('pointerdown', (e)=>{
+  if(!isZoomed) return;
+  dragging = true;
+  startX = e.clientX; startY = e.clientY;
+  lbImg.style.cursor = 'grabbing';
+  e.preventDefault();
+});
+window.addEventListener('pointermove', (e)=>{
+  if(!dragging) return;
+  const dx = e.clientX - startX, dy = e.clientY - startY;
+  lbImg.style.transform = `translate(${ox + dx}px, ${oy + dy}px)`;
+});
+window.addEventListener('pointerup', (e)=>{
+  if(!dragging) return;
+  dragging = false;
+  const transform = lbImg.style.transform || 'translate(0px, 0px)';
+  const match = transform.match(/translate\((-?\d+)px,\s*(-?\d+)px\)/);
+  ox = match ? parseInt(match[1]) : 0;
+  oy = match ? parseInt(match[2]) : 0;
+  lbImg.style.cursor = 'grab';
+});
+
+// Theme toggle
+toggleTheme.addEventListener('click', ()=>{
+  theme = (document.documentElement.getAttribute('data-theme') === 'dark') ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', theme);
+  toggleTheme.setAttribute('aria-pressed', theme === 'dark');
+  toggleTheme.textContent = theme === 'dark' ? '☀️ Theme' : '🌙 Theme';
+  localStorage.setItem('album-theme', theme);
+});
+
+// Shuffle
+shuffleBtn.addEventListener('click', ()=>{
+  for (let i = images.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [images[i], images[j]] = [images[j], images[i]];
+  }
+  buildGallery();
+});
+
+// Keyboard shortcuts global
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 's' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    shuffleBtn.click();
+  }
+});
+
+// Accessibility: ensure focus trap inside lightbox while open
+lightbox.addEventListener('keydown', (e)=>{
+  if(e.key !== 'Tab') return;
+  const focusable = lightbox.querySelectorAll('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])');
+  if(!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length-1];
+  if(e.shiftKey && document.activeElement === first){ last.focus(); e.preventDefault(); }
+  else if(!e.shiftKey && document.activeElement === last){ first.focus(); e.preventDefault(); }
+});
+
+// Initialize download link for first image
+if(images.length) {
+  downloadAll.href = images[0].src;
+  downloadAll.setAttribute('download', (images[0].title || 'photo') + '.jpg');
+}
+
+// Optional: preload first few large images in background (soft)
+images.slice(0,3).forEach(i => { const img = new Image(); img.src = i.src; });
+
+</script>
+</body>
+</html>
